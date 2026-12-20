@@ -1,0 +1,106 @@
+name: clinicflow-stack
+x-probe: &probe
+  interval: 5s
+  timeout: 5s
+  retries: 20
+  start_period: 10s
+services:
+  postgres:
+    image: postgres:16
+    networks: [data]
+    environment:
+      POSTGRES_USER: cf_migrator
+      POSTGRES_DB: clinicflow
+      POSTGRES_PASSWORD_FILE: /run/secrets/sql_root
+    secrets: [sql_root, sql_app]
+    volumes:
+      - sql:/var/lib/postgresql/data
+      - ./ops/postgres.sh:/docker-entrypoint-initdb.d/app.sh:ro
+    healthcheck:
+      <<: *probe
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U cf_migrator -d clinicflow"]
+  mongo:
+    image: mongo:8.0
+    networks: [data]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: cf_root
+      MONGO_INITDB_ROOT_PASSWORD_FILE: /run/secrets/root_password
+    secrets: [root_password, app_password]
+    volumes:
+      - clinical:/data/db
+      - ./server/mongo/init.js:/docker-entrypoint-initdb.d/clinicflow.js:ro
+    healthcheck:
+      <<: *probe
+      test: ["CMD","mongosh","--quiet","--eval","quit(db.getSiblingDB('clinicflow').auth('cf_app',require('fs').readFileSync('/run/secrets/app_password','utf8').trim()).ok ? 0 : 1)"]
+  redis:
+    image: redis:7.2-alpine
+    networks: [data]
+    volumes: [cache:/data]
+    tmpfs: [/tmp]
+    secrets: [redis_password]
+    command:
+      - sh
+      - -ec
+      - |
+        umask 077
+        printf 'requirepass %s\n' "$$(cat /run/secrets/redis_password)" > /tmp/redis.conf
+        chown redis:redis /tmp/redis.conf
+        exec docker-entrypoint.sh redis-server /tmp/redis.conf --appendonly yes --maxmemory 128mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      <<: *probe
+      test: ["CMD-SHELL","REDISCLI_AUTH=$$(cat /run/secrets/redis_password) redis-cli ping | grep -q PONG"]
+  migrate:
+    build: {context: server, target: migration}
+    networks: [data]
+    secrets: [migration_env]
+    command: ["sh","-ec","node --env-file=/run/secrets/migration_env node_modules/prisma/build/index.js migrate deploy && node --env-file=/run/secrets/migration_env grant.mjs"]
+    depends_on:
+      postgres: {condition: service_healthy}
+  backend:
+    build: {context: server, target: runtime}
+    networks: [app, data]
+    init: true
+    environment:
+      NODE_ENV: development
+      CLIENT_URL: http://127.0.0.1:${CF_PORT:-8080}
+    secrets: [api_env]
+    command: ["node","--env-file=/run/secrets/api_env","src/server.js"]
+    stop_grace_period: 30s
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      mongo: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      <<: *probe
+  frontend:
+    build: {context: client}
+    networks: [app, edge]
+    ports: ["127.0.0.1:${CF_PORT:-8080}:8080"]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    depends_on:
+      backend: {condition: service_healthy}
+    healthcheck:
+      <<: *probe
+networks:
+  data: {internal: true}
+  app: {internal: true}
+  edge: {}
+volumes:
+  sql:
+  clinical:
+  cache:
+secrets:
+  sql_root: {file: "${CF_KEYS:-./.env.stack}/sql_root"}
+  sql_app: {file: "${CF_KEYS:-./.env.stack}/sql_app"}
+  root_password: {file: "${CF_KEYS:-./.env.stack}/root_password"}
+  app_password: {file: "${CF_KEYS:-./.env.stack}/app_password"}
+  redis_password: {file: "${CF_KEYS:-./.env.stack}/redis_password"}
+  api_env: {file: "${CF_KEYS:-./.env.stack}/api_env"}
+  migration_env: {file: "${CF_KEYS:-./.env.stack}/migration_env"}

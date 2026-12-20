@@ -1,0 +1,46 @@
+name: ClinicFlow verification
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Check working files and reachable history
+        run: python3 ops/check-secrets.py
+      - name: Install locked dependencies
+        run: |
+          npm --prefix server ci --no-audit --no-fund
+          npm --prefix client ci --no-audit --no-fund
+      - name: Generate Prisma client without contacting a database
+        working-directory: server
+        run: DATABASE_URL=postgresql://localhost/build ./node_modules/.bin/prisma generate
+      - name: Lint both packages
+        run: npm --prefix client run lint -- --deny-warnings
+      - name: Client tests, TypeScript, Vite and bundle scan
+        run: |
+          npm --prefix client test
+          npm --prefix client run build
+          python3 ops/check-secrets.py
+      - name: Backend unit and integration tests, Chrome and recovery
+        working-directory: client
+        run: node tests/browser.mjs --regression --clinical --queue --coverage --recovery
+      - name: Build runtime and migration images and test the isolated stack
+        working-directory: client
+        run: node tests/browser.mjs --stack
+      - name: Audit locked dependencies
+        run: |
+          npm --prefix server audit --audit-level=low
+          npm --prefix client audit --audit-level=low

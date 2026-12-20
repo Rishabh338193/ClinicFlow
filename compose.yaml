@@ -1,0 +1,51 @@
+name: clinicflow
+services:
+  redis:
+    image: redis:7.2-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - queue_cache:/data
+    secrets:
+      - redis_password
+    command:
+      - sh
+      - -ec
+      - |
+        umask 077
+        printf 'requirepass %s\n' "$$(cat /run/secrets/redis_password)" > /tmp/redis.conf
+        chown redis:redis /tmp/redis.conf
+        exec docker-entrypoint.sh redis-server /tmp/redis.conf --appendonly yes --maxmemory 128mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$(cat /run/secrets/redis_password) redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+  mongo:
+    image: mongo:8.0
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - clinical_data:/data/db
+      - ./server/mongo/init.js:/docker-entrypoint-initdb.d/clinicflow.js:ro
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: cf_root
+      MONGO_INITDB_ROOT_PASSWORD_FILE: /run/secrets/root_password
+    secrets:
+      - root_password
+      - app_password
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand({ping:1}).ok ? 0 : 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+secrets:
+  redis_password:
+    file: ./server/.env.redis
+  root_password:
+    file: ./server/.env.mongo-root
+  app_password:
+    file: ./server/.env.mongo-app
+volumes:
+  clinical_data:
+  queue_cache:

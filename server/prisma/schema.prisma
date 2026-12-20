@@ -1,0 +1,207 @@
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  moduleFormat           = "esm"
+  generatedFileExtension = "ts"
+  importFileExtension    = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  PATIENT
+  DOCTOR
+  RECEPTIONIST
+  CLINIC_ADMIN
+  SUPER_ADMIN
+}
+
+enum AppointmentStatus {
+  PENDING
+  BOOKED
+  CONFIRMED
+  CHECKED_IN
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  phone        String?
+  role         Role     @default(PATIENT)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  patientProfile    PatientProfile?
+  doctorProfile     Doctor?
+  clinicMemberships ClinicMembership[]
+  appointments      Appointment[]
+  refreshTokens     RefreshToken[]
+
+  @@index([role, isActive])
+}
+
+model PatientProfile {
+  id                    String    @id @default(uuid())
+  userId                String    @unique
+  dateOfBirth           DateTime?
+  gender                String?
+  bloodGroup            String?
+  allergies             String?
+  emergencyContactName  String?
+  emergencyContactPhone String?
+  address               String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model RefreshToken {
+  id                  String    @id @default(uuid())
+  tokenHash           String    @unique
+  userId              String
+  familyId            String
+  expiresAt           DateTime
+  revokedAt           DateTime?
+  replacedByTokenHash String?
+  userAgent           String?
+  ipAddress           String?
+  createdAt           DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+model Clinic {
+  id        String   @id @default(uuid())
+  name      String
+  address   String
+  phone     String?
+  email     String?
+  timezone  String   @default("Asia/Kolkata")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  doctors      Doctor[]
+  memberships  ClinicMembership[]
+  appointments Appointment[]
+
+  @@index([isActive])
+}
+
+model ClinicMembership {
+  id        String   @id @default(uuid())
+  userId    String
+  clinicId  String
+  role      Role
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clinic Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, clinicId])
+  @@index([clinicId, role, isActive])
+  @@index([userId])
+}
+
+model Doctor {
+  queueVersion Int @default(0)
+  id                          String   @id @default(uuid())
+  userId                      String   @unique
+  clinicId                    String
+  specialization              String
+  consultationFee             Decimal  @default(0) @db.Decimal(10, 2)
+  consultationDurationMinutes Int      @default(15)
+  bio                         String?
+  isAvailable                 Boolean  @default(true)
+  isActive                    Boolean  @default(true)
+  createdAt                   DateTime @default(now())
+  updatedAt                   DateTime @updatedAt
+
+  user           User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  clinic         Clinic               @relation(fields: [clinicId], references: [id], onDelete: Restrict)
+  availabilities DoctorAvailability[]
+  appointments   Appointment[]
+
+  @@index([clinicId, isActive, isAvailable])
+  @@index([specialization])
+}
+
+model DoctorAvailability {
+  id                  String   @id @default(uuid())
+  doctorId            String
+  dayOfWeek           Int
+  startTime           String
+  endTime             String
+  slotDurationMinutes Int?
+  isActive            Boolean  @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  doctor Doctor @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+
+  @@unique([doctorId, dayOfWeek, startTime, endTime])
+  @@index([doctorId, dayOfWeek, isActive])
+}
+
+model Appointment {
+  id                 String            @id @default(uuid())
+  patientId          String
+  doctorId           String
+  clinicId           String
+  scheduledAt        DateTime
+  endsAt             DateTime
+  status             AppointmentStatus @default(BOOKED)
+  tokenNumber        Int?
+  queueDay           String?
+  calledAt           DateTime?
+  callKey            String? @unique
+  reason             String?
+  notes              String?
+  checkedInAt        DateTime?
+  startedAt          DateTime?
+  completedAt        DateTime?
+  cancelledAt        DateTime?
+  cancellationReason String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  patient User   @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  doctor  Doctor @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  clinic  Clinic @relation(fields: [clinicId], references: [id], onDelete: Restrict)
+
+  @@index([patientId, scheduledAt])
+  @@unique([doctorId, queueDay, tokenNumber])
+  @@index([doctorId, scheduledAt])
+  @@index([clinicId, scheduledAt])
+  @@index([status])
+}
+
+model AuditOutbox {
+  id           String    @id @default(uuid())
+  actorId      String
+  clinicId     String
+  action       String
+  resourceType String
+  resourceId   String
+  timestamp    DateTime  @default(now())
+  attempts     Int       @default(0)
+  nextAttempt  DateTime  @default(now())
+  deliveredAt  DateTime?
+
+  @@index([deliveredAt, nextAttempt])
+}

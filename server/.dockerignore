@@ -1,0 +1,17 @@
+**
+!package.json
+!package-lock.json
+!prisma.config.ts
+!prisma/
+!prisma/schema.prisma
+!prisma/migrations/
+!prisma/migrations/**
+!src/
+!src/**
+src/generated/
+**/.env*
+**/*.pem
+**/*.key
+
+!grant.mjs
+prisma/seed.js

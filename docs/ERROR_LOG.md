@@ -1,0 +1,8 @@
+# ClinicFlow Error Log
+
+| Date | Phase | Error Summary | Root Cause | Smallest Fix Applied | Verification |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-18 | Audit / Phase A | `PrismaClientKnownRequestError P2010: DatabaseNotReachable` connecting to Neon PostgreSQL from Node `v26.15.1` | Node DNS resolver returned IPv6 (`AAAA`) first without IPv6 routing, and macOS `mDNSResponder` intermittently returned `ENOTFOUND` on `.aws.neon.tech` CNAMEs | Added `dns.setDefaultResultOrder("ipv4first")` and `createResilientPgStream` with `1.1.1.1`/`8.8.8.8` fallback lookup in `server/src/config/db.js` | Neon DB queries and all integration suites connect reliably |
+| 2026-12-18 | Phase A | `WRN_ERL_DEPRECATED_DEFAULT_EXPORT` from `express-rate-limit@8.7.6` | Default export deprecated in `express-rate-limit` v8 | Switched to named export `{ rateLimit }` in `rateLimiter.js` | Warning eliminated |
+| 2026-12-18 | Phase B | `TypeError: Cannot set property query of #<IncomingMessage> which has only a getter` | Express 5 defines `req.query` as a read-only getter, so `req[source] = result.data` failed on query validation | Stored validated query params on `req.validatedQuery` in `validate.js` and read `req.validatedQuery ?? req.query` in controllers | All GET query endpoints (`/slots`, `/doctors`, `/appointments`, `/clinics`, `/patients`) return `200` |
+| 2026-12-18 | Phase B | `VALIDATION_ERROR` on bodyless `POST /api/appointments/:id/cancel` | `req.body` was `undefined` when no JSON body was sent, failing `z.object(...)` | Defaulted `req.body ?? {}` in `validate.js` and `.default({})` on optional-body schemas | Bodyless `/cancel` and `/complete` requests validate cleanly |

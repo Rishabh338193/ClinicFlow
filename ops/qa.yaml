@@ -1,0 +1,10 @@
+# Only used with a unique disposable project by client/tests/stack.mjs.
+services:
+  postgres:
+    networks: [data, fixture]
+    ports: ["127.0.0.1::5432"]
+  backend:
+    environment:
+      NODE_ENV: test
+networks:
+  fixture: {}
