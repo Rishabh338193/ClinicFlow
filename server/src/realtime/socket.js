@@ -1,7 +1,8 @@
 import { Server } from "socket.io";
 import cookieParser from "cookie-parser";
 import { z } from "zod";
-import env from "../config/env.js";
+import env, { renderProxy } from "../config/env.js";
+import { isIP } from "node:net";
 import prisma from "../config/db.js";
 import {
   verifyAccessToken,
@@ -56,7 +57,8 @@ export function attachSockets(server) {
     maxHttpBufferSize: 2048,
     perMessageDeflate: false,
     allowRequest(req, callback) {
-      const ip = req.socket.remoteAddress;
+      const nearest = renderProxy && req.headers["x-forwarded-for"]?.split(",").at(-1)?.trim();
+      const ip = nearest && isIP(nearest) ? nearest : req.socket.remoteAddress;
       const minute = Math.floor(Date.now() / 60000);
       if (limits.get(ip)?.minute !== minute)
         limits.set(ip, { minute, count: 0 });

@@ -40,6 +40,10 @@ jobs:
       - name: Build runtime and migration images and test the isolated stack
         working-directory: client
         run: node tests/browser.mjs --stack
+      - name: Build and test the synthetic portfolio image offline
+        run: |
+          docker build -t clinicflow-portfolio:ci .
+          docker run --rm -i --network none --memory 512m clinicflow-portfolio:ci node --input-type=module < ops/portfolio-smoke.mjs
       - name: Audit locked dependencies
         run: |
           npm --prefix server audit --audit-level=low

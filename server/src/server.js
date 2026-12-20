@@ -1,12 +1,12 @@
 import { startAuditWorker } from "./services/outbox.js";
 import { attachSockets } from "./realtime/socket.js";
 import { startRedis, disconnectRedis } from "./config/redis.js";
-import env from "./config/env.js";
+import env, { portfolio } from "./config/env.js";
 import prisma from "./config/db.js";
 import { disconnectMongo, mongoHealth } from "./config/mongo.js";
 import app from "./app.js";
 
-const server = app.listen(env.PORT, () => {
+const server = app.listen(env.PORT, portfolio ? "0.0.0.0" : undefined, () => {
   console.log(`ClinicFlow server running on port ${env.PORT}`);
   console.log(`http://localhost:${env.PORT}/api/health`);
   void mongoHealth().then((status) =>

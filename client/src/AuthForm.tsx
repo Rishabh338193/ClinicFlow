@@ -123,12 +123,16 @@ export function AuthForm({ register = false }: { register?: boolean }) {
         {pending ? "Please wait…" : register ? "Create account" : "Sign in"}
         <ArrowRight size={18} />
       </button>
+      {import.meta.env.VITE_PORTFOLIO === "1" ? (
+        <p className="text-center text-sm">Access is limited to private demo accounts.</p>
+      ) : (
       <p className="text-center text-sm">
         {register ? "Already registered?" : "New patient?"}{" "}
         <Link to={register ? "/login" : "/register"}>
           {register ? "Sign in" : "Create an account"}
         </Link>
       </p>
+      )}
     </form>
   );
 }

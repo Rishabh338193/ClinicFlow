@@ -15,6 +15,7 @@ import { Landing } from "./Landing";
 import { AuthForm } from "./AuthForm";
 import "./styles.css";
 
+const demo = import.meta.env.VITE_PORTFOLIO === "1";
 const StaffPortal = lazy(() => import("./staff/Portal"));
 const PatientPortal = lazy(() => import("./patient/Portal"));
 
@@ -94,6 +95,11 @@ function App() {
   }, [pathname]);
   return (
     <div className="flex min-h-dvh flex-col">
+      {demo && (
+        <aside className="bg-teal-950 px-4 py-2 text-center text-sm font-medium text-white">
+          Synthetic data · Portfolio demo only · Do not enter personal or medical information
+        </aside>
+      )}
       <header className="border-b border-slate-100">
         <div className="wrap flex min-h-20 items-center justify-between gap-3">
           <Link className="logo" to="/">
@@ -111,6 +117,8 @@ function App() {
               <Link className="btn compact" to="/account">
                 {"Dashboard"}
               </Link>
+            ) : demo ? (
+              <Link className="btn compact" to="/login">Demo sign in</Link>
             ) : (
               <>
                 {home && <Link to="/login">Sign in</Link>}
@@ -150,7 +158,9 @@ function App() {
                 key={mode}
                 path={"/" + mode}
                 element={
-                  user ? (
+                  demo && mode === "register" ? (
+                    <Navigate replace to="/login" />
+                  ) : user ? (
                     <Navigate replace to={next} />
                   ) : (
                     <AuthForm key={mode} register={mode === "register"} />

@@ -2,7 +2,8 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
-import env from "./config/env.js";
+import env, { portfolio, renderProxy } from "./config/env.js";
+import { fileURLToPath } from "node:url";
 import requestLogger from "./middleware/requestLogger.js";
 import csrfProtection from "./middleware/csrf.js";
 import { apiRateLimiter } from "./middleware/rateLimiter.js";
@@ -20,6 +21,8 @@ import clinicalRoutes from "./routes/clinical.routes.js";
 const app = express();
 
 app.disable("x-powered-by");
+// Only the nearest ingress hop in the hosted portfolio. Never trust the leftmost XFF.
+if (renderProxy) app.set("trust proxy", 1);
 
 // Security headers
 app.use(
@@ -73,6 +76,38 @@ app.use("/api/appointments", appointmentRoutes);
 app.use("/api/analytics", analyticsRoutes);
 app.use("/api/queues", queueRoutes);
 app.use("/api/clinical", clinicalRoutes);
+
+if (portfolio) {
+  // Liveness does not continuously wake databases or consume cache operations.
+  app.get("/healthz", (_req, res) => res.sendStatus(200));
+  const root = fileURLToPath(new URL("../public/", import.meta.url));
+  const page = express.Router();
+  page.use(helmet.contentSecurityPolicy({
+    directives: {
+      defaultSrc: ["'none'"],
+      scriptSrc: ["'self'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      connectSrc: ["'self'", env.CLIENT_URL.replace("https:", "wss:")],
+      imgSrc: ["'self'", "data:"],
+      fontSrc: ["'self'"],
+      objectSrc: ["'none'"],
+      frameAncestors: ["'none'"],
+      baseUri: ["'none'"],
+      formAction: ["'self'"],
+    },
+  }));
+  page.use((_req, res, next) => {
+    res.set("X-Robots-Tag", "noindex, nofollow");
+    next();
+  });
+  page.use(express.static(root, { index: false, redirect: false }));
+  page.get(["/", "/login", "/register", "/account", "/account/:area"], (_req, res) =>
+    res.sendFile("index.html", { root, headers: { "Cache-Control": "no-cache" } }),
+  );
+  app.use((req, res, next) =>
+    /^\/(api|socket\.io)(\/|$)/i.test(req.path) ? next() : page(req, res, next),
+  );
+}
 
 // 404 and centralized error handling
 app.use(notFoundHandler);

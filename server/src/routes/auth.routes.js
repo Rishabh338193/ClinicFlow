@@ -1,3 +1,4 @@
+import { portfolio } from "../config/env.js";
 import { Router } from "express";
 import {
   adminAccessCheck,
@@ -16,7 +17,7 @@ import { loginSchema, registerSchema } from "../validation/auth.validation.js";
 const router = Router();
 
 router.get("/csrf", getCsrf);
-router.post("/register", authRateLimiter, validate(registerSchema), register);
+if (!portfolio) router.post("/register", authRateLimiter, validate(registerSchema), register);
 router.post("/login", authRateLimiter, validate(loginSchema), login);
 router.post("/refresh", authRateLimiter, refresh);
 router.post("/logout", logout);

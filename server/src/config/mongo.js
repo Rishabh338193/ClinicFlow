@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import env from "./env.js";
+import env, { portfolio } from "./env.js";
 import { models } from "../models/clinical.js";
 import AppError from "../utils/AppError.js";
 
@@ -15,7 +15,8 @@ async function connect() {
   db.on("error", () => {}); // Do not log connection strings or database payloads.
   try {
     await db.openUri(env.MONGODB_URI, {
-      serverSelectionTimeoutMS: 3000,
+      ...(portfolio ? { family: 4 } : {}),
+      serverSelectionTimeoutMS: portfolio ? 10000 : 3000,
       connectTimeoutMS: 3000,
       socketTimeoutMS: 6000,
       maxPoolSize: 8,

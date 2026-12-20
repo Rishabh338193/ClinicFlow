@@ -8,6 +8,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { Link } from "react-router";
+const demo = import.meta.env.VITE_PORTFOLIO === "1";
 import doctor from "./doctor.svg";
 
 const features = [
@@ -60,11 +61,11 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
               coordinate care and stay connected.
             </p>
             <div className="mt-8 flex flex-wrap gap-3 max-lg:justify-center">
-              <Link className="btn" to={signedIn ? "/account" : "/register"}>
-                {signedIn ? "Open account" : "Create patient account"}{" "}
+              <Link className="btn" to={signedIn ? "/account" : demo ? "/login" : "/register"}>
+                {signedIn ? "Open account" : demo ? "Demo sign in" : "Create patient account"}{" "}
                 <ArrowRight size={18} />
               </Link>
-              {!signedIn && (
+              {!signedIn && !demo && (
                 <Link className="btn secondary" to="/login">
                   Sign in
                 </Link>

@@ -1,3 +1,24 @@
+# Synthetic portfolio · Render release candidate
+
+No verified live URL yet. This single-service build supersedes the split-image hosting plan below for the demonstration only. No real personal, contact or clinical information. Operator-supervised access only. Registration is disabled in the combined image. Use private demo accounts and never put login details in the repository, screen captures or service logs.
+
+## Approval gates
+
+1. Obtain explicit approval before pushing the reviewed release branch to the private repository. Wait for the exact commit's verification job, including the combined image check. No automatic deploy or migration command.
+2. After authorization, use a [Render Hobby workspace and Free Docker web service](https://render.com/hosting/docker) in Singapore, only if no payment information is required. Link just the approved repository. Verify zero billing exposure, workspace quotas and service region. Keep auto-deploy off. Stop if the UI cannot stage a required security change safely. No paid storage, static IP add-on or separate worker.
+3. Check **Connect → Outbound** for [current shared regional CIDRs](https://render.com/docs/outbound-ip-addresses). Request approval for the exact Atlas project entries before touching Network Access. No unrestricted entries. Verify the operator's temporary current-IP expiry independently. It does not cover hosting traffic. If no service exists yet, agree on service creation before obtaining the final ranges. Never guess them from inbound DNS.
+4. Root Dockerfile, repository root context, one instance. Use the platform PORT, exact HTTPS CLIENT_URL equal to RENDER_EXTERNAL_URL with no trailing slash, and [runtime secret file](https://render.com/docs/configure-environment-variables) named clinicflow.env. Its only entries are pooled runtime DATABASE_URL (verify-full), scoped MONGODB_URI (TLS SRV), native REDIS_URL (rediss) and distinct JWT_ACCESS_SECRET and JWT_REFRESH_SECRET. Never use owner or migration credentials. The Dockerfile declares no secret build arguments. Do not upload an environment directory. Obtain separate approval before transferring any runtime secrets.
+5. Select /healthz for low-cost process liveness. It does not report database health. Check /api/health separately after boot and wake. Validate trusted TLS from the service to each pinned resource, Atlas on IPv4, database role restrictions and the provider proxy chain before sharing. Confirm HTTPS redirect, exact Origin, cookie flags, CSRF denial, per-client rate limits and WebSocket origin handling. The app trusts only the nearest hop in Render mode. If ingress does not supply the expected client address, hold release and inspect proxy behavior.
+6. Verify SPA deep links, auth and logout across private synthetic accounts, clinic boundaries, authorized clinical views, live [WSS](https://render.com/docs/websocket) synchronization, analytics and audit delivery. Confirm sleep, cold start, reconnect and fresh queue snapshots. Never use real patient data or automated keep-alives.
+
+## Resource limits and recovery
+
+[Free compute](https://render.com/docs/compute-plans) provides 0.1 CPU and 512 MB. [Free services](https://render.com/docs/free) share 750 instance hours/month and sleep after 15 minutes idle. Allow roughly a minute to wake. Hobby includes [5 GB monthly outbound](https://render.com/docs/outbound-bandwidth). High external traffic can trigger suspension. Audit delivery runs in-process while awake. Pending PostgreSQL outbox rows remain durable while asleep. Startup resumes processing. The five-second worker can hold Neon active. At 0.25 CU, [100 CU-hours](https://neon.com/pricing) cover about 400 active hours. Monitor actual use and suspend the demo before reaching quotas. No always-on availability promise.
+
+On failure, pause public access and preserve aggregate diagnostics. Check environment presence without dumping values, network approvals, quota and provider health. Redeploy only a previously verified compatible image/commit with the same approved runtime scope. If none exists, keep the service offline. No reseeding, database rollback or secret rotation as part of an application rollback. Revalidate every gate before re-opening.
+
+---
+
 # Deployment decision · 20 December 2026
 
 **Keep the full demo local for guaranteed INR 0 additional spend.** A limited synthetic cloud demo may fit free quotas. Continuous delivery of audit events and always-available live queues cannot be guaranteed within the reviewed free tiers. This is a documentation review. No account, payment, deployment, provider connection or remote migration was attempted.

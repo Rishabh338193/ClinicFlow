@@ -6,6 +6,7 @@ const envSchema = z.object({
   NODE_ENV: z
     .enum(["development", "test", "production"])
     .default("development"),
+  CLINICFLOW_PORTFOLIO: z.enum(["0", "1"]).default("0"),
   PORT: z.coerce.number().int().min(1).max(65535).default(5001),
   CLIENT_URL: z
     .string()
@@ -64,6 +65,25 @@ if (parsed.data.NODE_ENV === "production" && !validProduction(parsed.data)) {
     "Production requires HTTPS, TLS database endpoints and non-placeholder credentials.",
   );
   process.exit(1);
+}
+export const portfolio = parsed.data.CLINICFLOW_PORTFOLIO === "1";
+export const renderProxy = portfolio && process.env.RENDER === "true";
+if (portfolio) {
+  if (parsed.data.NODE_ENV !== "production") throw new Error("Production mode required");
+  const pg = new URL(parsed.data.DATABASE_URL);
+  const atlas = new URL(parsed.data.MONGODB_URI);
+  const cache = new URL(parsed.data.REDIS_URL);
+  if (!process.env.PORT ||
+      pg.username !== "clinicflow_runtime" || !pg.password ||
+      !pg.hostname.includes("-pooler.") || !pg.hostname.endsWith(".neon.tech") ||
+      pg.pathname !== "/clinicflow_demo" ||
+      [...pg.searchParams.keys()].some(k => !["sslmode", "channel_binding"].includes(k)) ||
+      atlas.protocol !== "mongodb+srv:" || atlas.username !== "clinicflow_app" ||
+      atlas.pathname !== "/clinicflow_demo" || !atlas.hostname.endsWith(".mongodb.net") ||
+      !cache.hostname.endsWith(".upstash.io") || process.env.MIGRATION_DATABASE_URL ||
+      (renderProxy && parsed.data.CLIENT_URL !== process.env.RENDER_EXTERNAL_URL)) {
+    throw new Error("Invalid portfolio configuration");
+  }
 }
 export const env = Object.freeze(parsed.data);
 export default env;
